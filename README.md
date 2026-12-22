@@ -1,0 +1,50 @@
+# @elements/payroll-gusto
+
+The Gusto provider for `@elements/payroll`. It reads Gusto's payroll data
+export, an `.xlsx` file with the sheets `payrolls`, `earnings`, `taxes` and
+`deductions`, and returns one pay run for each payroll in the file.
+
+It has no tables, no routes and no `configure`. It exports one value:
+
+```ts
+export const provider: PayrollProvider;   // provider.name is "gusto"
+```
+
+## The file it reads
+
+The first row of each sheet holds the column headings, and the provider finds
+each column by its heading.
+
+| Sheet | Columns read | Where they go |
+|---|---|---|
+| `payrolls` | Id, Employee id, Check date, Payment period start, Payment period end, Payment method, Gross pay, Net pay | One pay run for each Id: `reference`, `payDate`, `checkDate`, `periodStart`, `periodEnd`, `grossCents`, `netPayCents`, `details.employees` |
+| `earnings` | Payroll id, Type, Amount | `details.earnings`, by Type |
+| `taxes` | Payroll id, Tax, Type, Amount | Type `Employee`: `employeeTaxesCents` and `details.employeeTaxes`. Type `Employer`: `employerTaxesCents` and `details.employerTaxes`. Both by Tax. |
+| `deductions` | Payroll id, Name, Employee deduction, Employer contribution | `deductionsCents` and `details.deductions`, `benefitsEmployerCents` and `details.employerBenefits`, by Name |
+
+The `payrolls` sheet has one row for each person paid in a payroll. Rows with
+the same Id are added into one pay run. A row of another sheet whose Payroll
+id is not on the `payrolls` sheet makes the provider refuse the file.
+
+## The total
+
+`totalCents` is the net pay with the payment method `Direct Deposit`, plus
+employee taxes and employer taxes. Gusto takes that amount from the bank as two
+debits, and `details.withdrawals` lists them: `net pay` and `taxes`.
+
+- Net pay with the payment method `Check` is not in the total, because Gusto
+  does not take a check's amount from the bank.
+- Deductions and employer contributions are not in the total. The file does
+  not say that Gusto takes them from the bank.
+- A payroll that only corrects taxes can have a total of 0 or a negative
+  total. `@elements/payroll` stores a pay run with a total of 0 with the
+  status `none`.
+
+## The app's index.ts
+
+```ts
+import * as payroll from "@elements/payroll";
+import { provider as gusto } from "@elements/payroll-gusto";
+
+payroll.configure(config.payroll, { providers: [gusto] });
+```
