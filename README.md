@@ -42,6 +42,9 @@ debits, and `details.withdrawals` lists them: `net pay` and `taxes`.
 
 ## The app's index.ts
 
+The `configure` call goes in the app's `setup/packages.ts`, which every process runs: the web server, the job
+worker and tests. The routes go in `index.ts`.
+
 ```ts
 import * as payroll from "@elements/payroll";
 import { provider as gusto } from "@elements/payroll-gusto";
