@@ -8,9 +8,7 @@
         "uri": "local://@elements/app"
       },
       {
-        "kind": "peerDependency",
-        "packageLocal": true,
-        "spec": "@elements/payroll@>=0.1.0",
+        "spec": "@elements/payroll@local",
         "uri": "local://@elements/payroll"
       },
       {

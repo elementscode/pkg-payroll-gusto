@@ -1,26 +1,23 @@
 {
   name: "@elements/payroll-gusto",
   version: "0.1.0",
-
   package: {
     peerDependencies: {
       "@elements/app": ">=0.34.0",
-      "@elements/payroll": ">=0.1.0",
     },
-
     local: ["@elements/*"],
+    dependencies: {
+      "@elements/payroll": "local"
+    },
   },
-
   resolve: {
     imports: {
       "#config": "./config.jsoc",
     },
-
     exports: {
       ".": "./src/index.ts",
     },
   },
-
   database: {
     name: "payroll_gusto",
     host: env("DB_HOST", "127.0.0.1"),

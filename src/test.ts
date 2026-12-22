@@ -1,0 +1,151 @@
+import { test, equal } from "@elements/app";
+import { Cell, NewSheet, PayrollFile, readWorkbook, writeWorkbook } from "@elements/payroll";
+import { provider } from "./provider";
+
+function text(value: string): Cell {
+  return { type: "string", value };
+}
+
+function dollars(value: number): Cell {
+  return { type: "number", value };
+}
+
+function day(value: string): Cell {
+  return { type: "date", value };
+}
+
+function headings(...names: string[]): Cell[] {
+  return names.map(text);
+}
+
+function payrollRow(id: string, employee: string, check: string, method: string, gross: number, net: number): Cell[] {
+  return [text(id), text(employee), text("Example, Person"), day(check), day("2031-06-01"), day("2031-06-15"), text(method), dollars(gross), dollars(net)];
+}
+
+function taxRow(id: string, employee: string, tax: string, paidBy: string, amount: number): Cell[] {
+  return [text(employee), text("Example, Person"), text(id), day("2031-06-13"), text("2031-06-01 - 2031-06-15"), text(tax), text(paidBy), dollars(amount), dollars(0), dollars(0)];
+}
+
+/* A file in the layout of Gusto's payroll data export, with invented people and amounts. */
+function exportFile(sheets: NewSheet[] = SHEETS): PayrollFile {
+  const bytes = writeWorkbook(sheets);
+
+  return { name: "gusto.xlsx", bytes, workbook: readWorkbook(bytes) };
+}
+
+const SHEETS: NewSheet[] = [
+  { name: "employees", rows: [headings("Id", "First name", "Last name")] },
+  {
+    name: "payrolls",
+    rows: [
+      headings("Id", "Employee id", "Employee name", "Check date", "Payment period start", "Payment period end", "Payment method", "Gross pay", "Net pay"),
+      payrollRow("payrolls_b", "emp1", "2031-06-30", "Direct Deposit", 3000, 2300),
+      payrollRow("payrolls_a", "emp1", "2031-06-13", "Direct Deposit", 3000, 2250.5),
+      payrollRow("payrolls_a", "emp2", "2031-06-13", "Check", 2000, 1600),
+    ],
+  },
+  {
+    name: "earnings",
+    rows: [
+      headings("Employee id", "Employee name", "Payroll id", "Payroll check date", "Payroll payment period", "Type", "Job title", "Hours", "Rate", "Amount"),
+      [text("emp1"), text("Example, Person"), text("payrolls_a"), day("2031-06-13"), text(""), text("Regular"), text("Baker"), dollars(80), dollars(37.5), dollars(3000)],
+      [text("emp2"), text("Example, Person"), text("payrolls_a"), day("2031-06-13"), text(""), text("Regular"), text("Baker"), dollars(80), dollars(20), dollars(1600)],
+      [text("emp2"), text("Example, Person"), text("payrolls_a"), day("2031-06-13"), text(""), text("Bonus"), text("Baker"), dollars(0), dollars(0), dollars(400)],
+      [text("emp1"), text("Example, Person"), text("payrolls_b"), day("2031-06-30"), text(""), text("Regular"), text("Baker"), dollars(80), dollars(37.5), dollars(3000)],
+    ],
+  },
+  {
+    name: "taxes",
+    rows: [
+      headings("Employee id", "Employee name", "Payroll id", "Payroll check date", "Payroll payment period", "Tax", "Type", "Amount", "Subject wage", "Gross subject wage"),
+      taxRow("payrolls_a", "emp1", "Federal Income Tax", "Employee", 420),
+      taxRow("payrolls_a", "emp1", "Social Security", "Employee", 186),
+      taxRow("payrolls_a", "emp1", "Social Security", "Employer", 186),
+      taxRow("payrolls_a", "emp2", "Federal Income Tax", "Employee", 226),
+      taxRow("payrolls_a", "emp2", "Social Security", "Employee", 124),
+      taxRow("payrolls_a", "emp2", "Social Security", "Employer", 124),
+      taxRow("payrolls_a", "emp2", "FUTA", "Employer", 12.6),
+      taxRow("payrolls_b", "emp1", "Federal Income Tax", "Employee", 514),
+      taxRow("payrolls_b", "emp1", "Social Security", "Employee", 186),
+      taxRow("payrolls_b", "emp1", "Social Security", "Employer", 186),
+    ],
+  },
+  {
+    name: "deductions",
+    rows: [
+      headings("Employee id", "Employee name", "Payroll id", "Payroll check date", "Payroll payment period", "Name", "Type", "Employee deduction", "Employer contribution"),
+      [text("emp1"), text("Example, Person"), text("payrolls_a"), day("2031-06-13"), text(""), text("Retirement Plan"), text("Retirement"), dollars(143.5), dollars(90)],
+      [text("emp2"), text("Example, Person"), text("payrolls_a"), day("2031-06-13"), text(""), text("Retirement Plan"), text("Retirement"), dollars(50), dollars(50)],
+    ],
+  },
+];
+
+test("payroll-gusto", () => {
+  test("recognizes a workbook with the four payroll sheets and nothing else", () => {
+    equal(provider.recognizes(exportFile()), true);
+    equal(provider.recognizes(exportFile(SHEETS.filter((sheet) => sheet.name !== "taxes"))), false);
+    equal(provider.recognizes({ name: "gusto.csv", bytes: new Uint8Array(), text: "Id,Check date" }), false);
+  });
+
+  test("each payroll id is one pay run, with taxes and deductions from their sheets", () => {
+    const payRuns = provider.read(exportFile());
+
+    equal(payRuns.map((payRun) => payRun.reference), ["payrolls_a", "payrolls_b"]);
+
+    const first = payRuns[0];
+
+    equal(first.payDate, "2031-06-13");
+    equal(first.checkDate, "2031-06-13");
+    equal(first.periodStart, "2031-06-01");
+    equal(first.periodEnd, "2031-06-15");
+    equal(first.grossCents, 500000);
+    equal(first.netPayCents, 385050);
+    equal(first.employeeTaxesCents, 95600);
+    equal(first.employerTaxesCents, 32260);
+    equal(first.deductionsCents, 19350);
+    equal(first.benefitsEmployerCents, 14000);
+    equal(first.details.report, "Payroll data export");
+    equal(first.details.employees, 2);
+    equal(first.details.earnings, { Regular: 460000, Bonus: 40000 });
+    equal(first.details.employeeTaxes, { "Federal Income Tax": 64600, "Social Security": 31000 });
+    equal(first.details.employerTaxes, { "Social Security": 31000, FUTA: 1260 });
+    equal(first.details.deductions, { "Retirement Plan": 19350 });
+    equal(first.details.employerBenefits, { "Retirement Plan": 14000 });
+  });
+
+  test("the total is the direct deposit net pay and the taxes, as two withdrawals", () => {
+    const payRuns = provider.read(exportFile());
+
+    /* The second person of the first run was paid by check, which Gusto does not take from the bank. */
+    equal(payRuns[0].totalCents, 225050 + 95600 + 32260);
+    equal(payRuns[0].details.withdrawals, [
+      { label: "net pay", cents: 225050 },
+      { label: "taxes", cents: 127860 },
+    ]);
+    equal(payRuns[0].details.notes.length, 2);
+
+    equal(payRuns[1].totalCents, 230000 + 70000 + 18600);
+    equal(payRuns[1].details.notes, []);
+  });
+
+  test("a tax row for a payroll that is not on the payrolls sheet is refused", () => {
+    const sheets = SHEETS.map((sheet) => {
+      if (sheet.name !== "taxes") {
+        return sheet;
+      }
+
+      return { name: "taxes", rows: [...sheet.rows, taxRow("payrolls_z", "emp1", "FUTA", "Employer", 1)] };
+    });
+
+    let message = "";
+
+    try {
+      provider.read(exportFile(sheets));
+    }
+    catch (error) {
+      message = (error as Error).message;
+    }
+
+    equal(message, "The taxes sheet of the Gusto export has a row for a payroll that is not on the payrolls sheet.");
+  });
+});
