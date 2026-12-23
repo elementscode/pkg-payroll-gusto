@@ -4,13 +4,79 @@ The Gusto provider for `@elements/payroll`. It reads Gusto's payroll data
 export, an `.xlsx` file with the sheets `payrolls`, `earnings`, `taxes` and
 `deductions`, and returns one pay run for each payroll in the file.
 
-It has no tables, no routes and no `configure`. It exports one value:
+## Integration
+
+Each block below is copied from the `saas` reference app, where the build
+type checks it.
+
+### Install
+
+```bash Terminal
+elements install @elements/payroll-gusto
+```
+
+`@elements/payroll` is a peer dependency, so `elements install` installs
+payroll too when the app does not have it. Add payroll to the app first,
+from the "Integration" section of its README.
+
+### Config Keys
+
+The package reads no key of `config.jsoc`. It calls no outside service, so
+it needs no value in development or in production: a person downloads the
+payroll data export from Gusto and drops the file on the payroll page.
+
+### Setup
+
+The package has no `configure` function. The app passes the package's
+`provider` to `payroll.configure` in `setup/packages.ts`. The `saas` app
+passes the ADP provider and the Gusto provider, and an app that uses Gusto
+alone writes `providers: [gusto]`.
+
+```ts setup/packages.ts
+import config from "#config";
+import * as payroll from "@elements/payroll";
+import { provider as adp } from "@elements/payroll-adp";
+import { provider as gusto } from "@elements/payroll-gusto";
+import { postPayRun, repostPayRun } from "#app/shared/books/pay-runs";
+import { authorizePayroll } from "#app/shared/guard";
+
+payroll.configure(config.payroll, {
+  providers: [adp, gusto],
+  authorize: authorizePayroll,
+  onPayRun: postPayRun,
+  onPayRunChanged: (run) => repostPayRun(run),
+});
+```
+
+### Routes
+
+The package has no route and no page. A person drops a Gusto file on the
+payroll page of `@elements/payroll`.
+
+### Menu
+
+The package adds no menu entry.
+
+### Hooks
+
+The package has no hook of its own. It connects to `@elements/payroll`
+through the `providers` hook of `payroll.configure`, shown above: payroll
+gives each dropped file to the first provider that recognizes the file. The
+README of `@elements/payroll` has the other hooks of that call.
+
+## Tables
+
+The package has no table. `@elements/payroll` stores the pay runs.
+
+## Exports
+
+The package exports one value:
 
 ```ts
 export const provider: PayrollProvider;   // provider.vendor is "gusto"
 ```
 
-## The file it reads
+## File Format
 
 The first row of each sheet holds the column headings, and the provider finds
 each column by its heading. `provider.read` returns
@@ -37,7 +103,7 @@ the row and the word.
 stored Gusto pay run by it. A corrected export with other amounts for the
 same Id changes the stored pay run, and does not add a second one.
 
-## The total
+## Totals
 
 `totalCents` is the net pay with the payment method `Direct Deposit`, plus
 employee taxes and employer taxes. Gusto takes that amount from the bank as two
@@ -51,15 +117,3 @@ debits, and `details.withdrawals` lists them: `WithdrawalKind.NetPay` and
 - A payroll that only corrects taxes can have a total of 0 or a negative
   total. `@elements/payroll` stores a pay run with a total of 0 with the
   status `none`.
-
-## The app's index.ts
-
-The `configure` call goes in the app's `setup/packages.ts`, which every process runs: the web server, the job
-worker and tests. The routes go in `index.ts`.
-
-```ts
-import * as payroll from "@elements/payroll";
-import { provider as gusto } from "@elements/payroll-gusto";
-
-payroll.configure(config.payroll, { providers: [gusto] });
-```
