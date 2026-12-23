@@ -17,7 +17,7 @@
     },
   },
   database: {
-    name: "payroll_gusto",
+    name: "payrollgusto",
     host: env("DB_HOST", "127.0.0.1"),
     port: env("DB_PORT", 5433),
     user: env("DB_USER", "postgres"),

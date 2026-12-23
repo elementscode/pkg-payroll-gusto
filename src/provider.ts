@@ -1,4 +1,14 @@
-import { Cell, PayRunInput, PayrollFile, PayrollProvider, PayrollReport, Sheet, WithdrawalKind, Workbook, cellCents, cellText, sheetNamed } from "@elements/payroll";
+import {
+  PayRunInput,
+  PayrollFile,
+  PayrollProvider,
+  PayrollReport,
+  SheetRow,
+  SheetTable,
+  WithdrawalKind,
+  Workbook,
+  sheetNamed,
+} from "@elements/payroll";
 
 /* The vendor's name as payroll stores it. */
 const VENDOR = "gusto";
@@ -12,64 +22,40 @@ const EARNINGS = "earnings";
 const TAXES = "taxes";
 const DEDUCTIONS = "deductions";
 
-/* Net pay with this payment method is sent by Gusto, which takes it from the bank. A check is not. */
+/*
+ * The two payment methods of Gusto's export. Gusto sends net pay paid by
+ * direct deposit and takes it from the bank. It does not take a check's
+ * amount from the bank.
+ */
 const DIRECT_DEPOSIT = "Direct Deposit";
+const CHECK = "Check";
 
 function isExport(workbook: Workbook): boolean {
   return [PAYROLLS, EARNINGS, TAXES, DEDUCTIONS].every((name) => sheetNamed(workbook, name) !== undefined);
 }
 
-/* A sheet whose first row is its column headings, read by heading. */
-class Table {
-  private columns = new Map<string, number>();
-
-  constructor(private sheet: Sheet) {
-    (sheet.rows[0] ?? []).forEach((cell: Cell, column: number) => {
-      this.columns.set(cellText(cell).trim(), column);
-    });
-  }
-
-  /* The rows under the headings that have a cell in them. */
-  get rows(): Cell[][] {
-    return this.sheet.rows.slice(1).filter((row) => row.some((cell) => cell !== null));
-  }
-
-  cell(row: Cell[], heading: string): Cell | undefined {
-    const column = this.columns.get(heading);
-
-    if (column === undefined) {
-      throw new Error(`The ${this.sheet.name} sheet of the Gusto export has no ${heading} column.`);
-    }
-
-    return row[column];
-  }
-
-  text(row: Cell[], heading: string): string {
-    return cellText(this.cell(row, heading)).trim();
-  }
-
-  cents(row: Cell[], heading: string): number {
-    return cellCents(this.cell(row, heading));
-  }
+/* A sheet of the export, read by the headings in its first row. */
+function tableOf(workbook: Workbook, name: string): SheetTable {
+  return new SheetTable(sheetNamed(workbook, name)!, `The ${name} sheet of the Gusto export`);
 }
 
-/* A date cell as a calendar day. Gusto writes dates as date cells, and a text cell as 2031-06-13 is read too. */
-function dayOf(cell: Cell | undefined): string | undefined {
-  if (!cell) {
-    return undefined;
+/*
+ * Whether Gusto takes a row's net pay from the bank, from its payment method.
+ * It throws on a word that is neither of Gusto's two, so an unknown method
+ * never lowers the total without an error.
+ */
+function isDeposited(method: string, row: SheetRow): boolean {
+  if (method === DIRECT_DEPOSIT) {
+    return true;
   }
 
-  if (cell.type === "date") {
-    return cell.value;
+  if (method === CHECK) {
+    return false;
   }
 
-  const match = /^(\d{4})[-/](\d{2})[-/](\d{2})/.exec(cellText(cell).trim());
-
-  if (!match) {
-    return undefined;
-  }
-
-  return `${match[1]}-${match[2]}-${match[3]}`;
+  throw new Error(
+    `The payrolls sheet of the Gusto export has the payment method "${method}" in row ${row.number}. The methods it reads are ${DIRECT_DEPOSIT} and ${CHECK}.`,
+  );
 }
 
 /* One payroll of the file while its rows are added up. */
@@ -149,10 +135,10 @@ function toPayRun(run: Run): PayRunInput {
 
 /* The pay runs of a Gusto export: one for each payroll id on the payrolls sheet. */
 function readExport(workbook: Workbook): PayRunInput[] {
-  const payrolls = new Table(sheetNamed(workbook, PAYROLLS)!);
-  const earnings = new Table(sheetNamed(workbook, EARNINGS)!);
-  const taxes = new Table(sheetNamed(workbook, TAXES)!);
-  const deductions = new Table(sheetNamed(workbook, DEDUCTIONS)!);
+  const payrolls = tableOf(workbook, PAYROLLS);
+  const earnings = tableOf(workbook, EARNINGS);
+  const taxes = tableOf(workbook, TAXES);
+  const deductions = tableOf(workbook, DEDUCTIONS);
   const runs = new Map<string, Run>();
 
   /* A row of another sheet names its payroll by id. Every id is on the payrolls sheet. */
@@ -169,7 +155,7 @@ function readExport(workbook: Workbook): PayRunInput[] {
   /* The payrolls sheet has one row for each person paid in a payroll. */
   for (const row of payrolls.rows) {
     const id = payrolls.text(row, "Id");
-    const checkDate = dayOf(payrolls.cell(row, "Check date"));
+    const checkDate = payrolls.day(row, "Check date");
 
     if (id === "" || !checkDate) {
       throw new Error("A row of the payrolls sheet of the Gusto export has no id or no check date.");
@@ -181,8 +167,8 @@ function readExport(workbook: Workbook): PayRunInput[] {
       run = {
         id,
         checkDate,
-        periodStart: dayOf(payrolls.cell(row, "Payment period start")),
-        periodEnd: dayOf(payrolls.cell(row, "Payment period end")),
+        periodStart: payrolls.day(row, "Payment period start"),
+        periodEnd: payrolls.day(row, "Payment period end"),
         employees: new Set<string>(),
         grossCents: 0,
         netPayCents: 0,
@@ -203,7 +189,7 @@ function readExport(workbook: Workbook): PayRunInput[] {
     run.grossCents += payrolls.cents(row, "Gross pay");
     run.netPayCents += netPayCents;
 
-    if (payrolls.text(row, "Payment method") === DIRECT_DEPOSIT) {
+    if (isDeposited(payrolls.text(row, "Payment method"), row)) {
       run.depositedCents += netPayCents;
     }
   }

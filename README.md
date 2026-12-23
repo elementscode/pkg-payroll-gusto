@@ -28,6 +28,15 @@ The `payrolls` sheet has one row for each person paid in a payroll. Rows with
 the same Id are added into one pay run. A row of another sheet whose Payroll
 id is not on the `payrolls` sheet makes the provider refuse the file.
 
+An amount written as text in parentheses, such as `(420.00)`, is negative.
+Other text in an amount column is refused with the sheet, the row and the
+text. A Payment method other than `Direct Deposit` or `Check` is refused with
+the row and the word.
+
+`vendorId` is Gusto's own id for the payroll, so `@elements/payroll` finds a
+stored Gusto pay run by it. A corrected export with other amounts for the
+same Id changes the stored pay run, and does not add a second one.
+
 ## The total
 
 `totalCents` is the net pay with the payment method `Direct Deposit`, plus

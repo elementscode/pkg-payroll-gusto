@@ -80,6 +80,18 @@ const SHEETS: NewSheet[] = [
   },
 ];
 
+/* The reason the provider refuses a file, or "" when it reads the file. */
+function refusal(file: PayrollFile): string {
+  try {
+    provider.read(file);
+  }
+  catch (error) {
+    return (error as Error).message;
+  }
+
+  return "";
+}
+
 test("payroll-gusto", () => {
   test("recognizes a workbook with the four payroll sheets and nothing else", () => {
     equal(provider.recognizes(exportFile()), true);
@@ -139,15 +151,42 @@ test("payroll-gusto", () => {
       return { name: "taxes", rows: [...sheet.rows, taxRow("payrolls_z", "emp1", "FUTA", "Employer", 1)] };
     });
 
-    let message = "";
+    equal(
+      refusal(exportFile(sheets)),
+      "The taxes sheet of the Gusto export has a row for a payroll that is not on the payrolls sheet.",
+    );
+  });
 
-    try {
-      provider.read(exportFile(sheets));
-    }
-    catch (error) {
-      message = (error as Error).message;
-    }
+  test("a payment method other than Direct Deposit or Check is refused, with the row and the word", () => {
+    const file = exportFile();
 
-    equal(message, "The taxes sheet of the Gusto export has a row for a payroll that is not on the payrolls sheet.");
+    /* Row 4 of the payrolls sheet is the second person of payrolls_a. Column G is Payment method. */
+    file.workbook!.sheets[1].rows[3][6] = text("Wire");
+
+    equal(
+      refusal(file),
+      'The payrolls sheet of the Gusto export has the payment method "Wire" in row 4. The methods it reads are Direct Deposit and Check.',
+    );
+  });
+
+  test("an amount written as text that is not a number is refused, with the row and the text", () => {
+    const file = exportFile();
+
+    /* Row 3 of the taxes sheet is the second tax row. Column H is Amount. */
+    file.workbook!.sheets[3].rows[2][7] = text("pending");
+
+    equal(
+      refusal(file),
+      'The taxes sheet of the Gusto export has "pending" in the Amount column of row 3, and that text is not an amount.',
+    );
+  });
+
+  test("a negative amount in parentheses is read as negative", () => {
+    const file = exportFile();
+
+    /* The first tax row of payrolls_a is 420.00 of Federal Income Tax. Written as (420.00) it is a refund of the tax. */
+    file.workbook!.sheets[3].rows[1][7] = text("(420.00)");
+
+    equal(provider.read(file).payRuns[0].details.employeeTaxes["Federal Income Tax"], 22600 - 42000);
   });
 });
