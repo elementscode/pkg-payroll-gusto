@@ -1,5 +1,5 @@
 import { test, equal } from "@elements/app";
-import { Cell, NewSheet, PayrollFile, readWorkbook, writeWorkbook } from "@elements/payroll";
+import { Cell, NewSheet, PayrollFile, WithdrawalKind, readWorkbook, writeWorkbook } from "@elements/payroll";
 import { provider } from "./provider";
 
 function text(value: string): Cell {
@@ -88,23 +88,25 @@ test("payroll-gusto", () => {
   });
 
   test("each payroll id is one pay run, with taxes and deductions from their sheets", () => {
-    const payRuns = provider.read(exportFile());
+    const read = provider.read(exportFile());
+    const payRuns = read.payRuns;
 
-    equal(payRuns.map((payRun) => payRun.reference), ["payrolls_a", "payrolls_b"]);
+    equal(provider.vendor, "gusto");
+    equal(read.report, "Payroll data export");
+    equal(payRuns.map((payRun) => payRun.vendor), ["gusto", "gusto"]);
+    equal(payRuns.map((payRun) => payRun.vendorId), ["payrolls_a", "payrolls_b"]);
 
     const first = payRuns[0];
 
-    equal(first.payDate, "2031-06-13");
-    equal(first.checkDate, "2031-06-13");
-    equal(first.periodStart, "2031-06-01");
-    equal(first.periodEnd, "2031-06-15");
+    equal(first.paidOn, "2031-06-13");
+    equal(first.periodStartsOn, "2031-06-01");
+    equal(first.periodEndsOn, "2031-06-15");
     equal(first.grossCents, 500000);
     equal(first.netPayCents, 385050);
     equal(first.employeeTaxesCents, 95600);
     equal(first.employerTaxesCents, 32260);
     equal(first.deductionsCents, 19350);
     equal(first.benefitsEmployerCents, 14000);
-    equal(first.details.report, "Payroll data export");
     equal(first.details.employees, 2);
     equal(first.details.earnings, { Regular: 460000, Bonus: 40000 });
     equal(first.details.employeeTaxes, { "Federal Income Tax": 64600, "Social Security": 31000 });
@@ -114,13 +116,13 @@ test("payroll-gusto", () => {
   });
 
   test("the total is the direct deposit net pay and the taxes, as two withdrawals", () => {
-    const payRuns = provider.read(exportFile());
+    const payRuns = provider.read(exportFile()).payRuns;
 
     /* The second person of the first run was paid by check, which Gusto does not take from the bank. */
     equal(payRuns[0].totalCents, 225050 + 95600 + 32260);
     equal(payRuns[0].details.withdrawals, [
-      { label: "net pay", cents: 225050 },
-      { label: "taxes", cents: 127860 },
+      { kind: WithdrawalKind.NetPay, amountCents: 225050 },
+      { kind: WithdrawalKind.Taxes, amountCents: 127860 },
     ]);
     equal(payRuns[0].details.notes.length, 2);
 

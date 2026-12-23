@@ -7,17 +7,19 @@ export, an `.xlsx` file with the sheets `payrolls`, `earnings`, `taxes` and
 It has no tables, no routes and no `configure`. It exports one value:
 
 ```ts
-export const provider: PayrollProvider;   // provider.name is "gusto"
+export const provider: PayrollProvider;   // provider.vendor is "gusto"
 ```
 
 ## The file it reads
 
 The first row of each sheet holds the column headings, and the provider finds
-each column by its heading.
+each column by its heading. `provider.read` returns
+`{ report: "Payroll data export", payRuns }`, and each pay run has the vendor
+`gusto`.
 
 | Sheet | Columns read | Where they go |
 |---|---|---|
-| `payrolls` | Id, Employee id, Check date, Payment period start, Payment period end, Payment method, Gross pay, Net pay | One pay run for each Id: `reference`, `payDate`, `checkDate`, `periodStart`, `periodEnd`, `grossCents`, `netPayCents`, `details.employees` |
+| `payrolls` | Id, Employee id, Check date, Payment period start, Payment period end, Payment method, Gross pay, Net pay | One pay run for each Id: `vendorId` (the Id), `paidOn` (the Check date), `periodStartsOn`, `periodEndsOn`, `grossCents`, `netPayCents`, `details.employees` |
 | `earnings` | Payroll id, Type, Amount | `details.earnings`, by Type |
 | `taxes` | Payroll id, Tax, Type, Amount | Type `Employee`: `employeeTaxesCents` and `details.employeeTaxes`. Type `Employer`: `employerTaxesCents` and `details.employerTaxes`. Both by Tax. |
 | `deductions` | Payroll id, Name, Employee deduction, Employer contribution | `deductionsCents` and `details.deductions`, `benefitsEmployerCents` and `details.employerBenefits`, by Name |
@@ -30,7 +32,8 @@ id is not on the `payrolls` sheet makes the provider refuse the file.
 
 `totalCents` is the net pay with the payment method `Direct Deposit`, plus
 employee taxes and employer taxes. Gusto takes that amount from the bank as two
-debits, and `details.withdrawals` lists them: `net pay` and `taxes`.
+debits, and `details.withdrawals` lists them: `WithdrawalKind.NetPay` and
+`WithdrawalKind.Taxes`.
 
 - Net pay with the payment method `Check` is not in the total, because Gusto
   does not take a check's amount from the bank.

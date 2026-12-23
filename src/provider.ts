@@ -1,4 +1,7 @@
-import { Cell, PayRunInput, PayrollFile, PayrollProvider, Sheet, Workbook, cellCents, cellText, sheetNamed } from "@elements/payroll";
+import { Cell, PayRunInput, PayrollFile, PayrollProvider, PayrollReport, Sheet, WithdrawalKind, Workbook, cellCents, cellText, sheetNamed } from "@elements/payroll";
+
+/* The vendor's name as payroll stores it. */
+const VENDOR = "gusto";
 
 /* What Gusto calls the file on its export page. */
 const REPORT = "Payroll data export";
@@ -114,16 +117,16 @@ function toPayRun(run: Run): PayRunInput {
 
   /* Gusto takes net pay and taxes as two debits. A side with nothing to take has no debit. */
   const withdrawals = [
-    { label: "net pay", cents: run.depositedCents },
-    { label: "taxes", cents: taxesCents },
-  ].filter((withdrawal) => withdrawal.cents !== 0);
+    { kind: WithdrawalKind.NetPay, amountCents: run.depositedCents },
+    { kind: WithdrawalKind.Taxes, amountCents: taxesCents },
+  ].filter((withdrawal) => withdrawal.amountCents !== 0);
 
   return {
-    reference: run.id,
-    payDate: run.checkDate,
-    periodStart: run.periodStart,
-    periodEnd: run.periodEnd,
-    checkDate: run.checkDate,
+    vendor: VENDOR,
+    vendorId: run.id,
+    paidOn: run.checkDate,
+    periodStartsOn: run.periodStart,
+    periodEndsOn: run.periodEnd,
     grossCents: run.grossCents,
     employeeTaxesCents,
     employerTaxesCents,
@@ -132,7 +135,6 @@ function toPayRun(run: Run): PayRunInput {
     netPayCents: run.netPayCents,
     totalCents: run.depositedCents + taxesCents,
     details: {
-      report: REPORT,
       employees: run.employees.size,
       earnings: run.earnings,
       employeeTaxes: run.employeeTaxes,
@@ -242,17 +244,17 @@ function readExport(workbook: Workbook): PayRunInput[] {
  *   payroll.configure(config.payroll, { providers: [gusto.provider] });
  */
 export const provider: PayrollProvider = {
-  name: "gusto",
+  vendor: VENDOR,
 
   recognizes(file: PayrollFile): boolean {
     return file.workbook !== undefined && isExport(file.workbook);
   },
 
-  read(file: PayrollFile): PayRunInput[] {
+  read(file: PayrollFile): PayrollReport {
     if (!file.workbook || !isExport(file.workbook)) {
       throw new Error("The file is not a Gusto payroll data export.");
     }
 
-    return readExport(file.workbook);
+    return { report: REPORT, payRuns: readExport(file.workbook) };
   },
 };
