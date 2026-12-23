@@ -6,7 +6,7 @@ export, an `.xlsx` file with the sheets `payrolls`, `earnings`, `taxes` and
 
 ## Integration
 
-Each block below is copied from the `saas` reference app, where the build
+Each block below is copied from the `saas` scaffold, where the build
 type checks it.
 
 ### Install
@@ -28,7 +28,7 @@ payroll data export from Gusto and drops the file on the payroll page.
 ### Setup
 
 The package has no `configure` function. The app passes the package's
-`provider` to `payroll.configure` in `setup/packages.ts`. The `saas` app
+`provider` to `payroll.configure` in `setup/packages.ts`. The `saas` scaffold
 passes the ADP provider and the Gusto provider, and an app that uses Gusto
 alone writes `providers: [gusto]`.
 
