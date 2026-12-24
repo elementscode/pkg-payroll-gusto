@@ -4,6 +4,8 @@ The Gusto provider for `@elements/payroll`. It reads Gusto's payroll data
 export, an `.xlsx` file with the sheets `payrolls`, `earnings`, `taxes` and
 `deductions`, and returns one pay run for each payroll in the file.
 
+Its page: https://elements.dev/packages/@elements/payroll-gusto
+
 ## Integration
 
 ### Install
@@ -17,12 +19,11 @@ in its README, which has the page a person drops a Gusto file on.
 
 ### Config Keys
 
-The package reads no key of `config.jsoc` and calls no Gusto API.
+None. The package reads the file a person downloaded from Gusto.
 
 ### Setup
 
-The package has no `configure` function. The app passes the package's
-`provider` to `payroll.configure`.
+The app passes the package's `provider` to `payroll.configure`.
 
 ```ts setup/packages.ts
 import * as payroll from "@elements/payroll";
@@ -36,15 +37,15 @@ payroll.configure({}, {
 
 ### Routes
 
-The package has no route and no page.
+The Pay Runs page of `@elements/payroll` is where a person drops the file.
 
 ### Menu
 
-The package adds no menu entry.
+The menu entry is the Pay Runs page of `@elements/payroll`.
 
 ### Hooks
 
-The package has no hook. `providers` takes more than one provider, such as
+`providers` takes more than one provider, such as
 `providers: [adp, gusto]`, and payroll gives each dropped file to the first
 provider that recognizes the file.
 `elements scaffold show saas` describes an app with
@@ -52,8 +53,8 @@ provider that recognizes the file.
 
 ## Exports
 
-`provider: PayrollProvider`, whose `vendor` is `"gusto"`. The package has no
-table: `@elements/payroll` stores the pay runs.
+`provider: PayrollProvider`, whose `vendor` is `"gusto"`.
+`@elements/payroll` stores the pay runs.
 
 ## File Format
 
