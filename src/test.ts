@@ -208,6 +208,29 @@ test("payroll-gusto", () => {
     }
   });
 
+  test("a tax, an earning or a deduction named __proto__ or constructor is a line like any other", () => {
+    const file = exportFile();
+
+    /* Row 2 of the taxes sheet is 420.00 of Federal Income Tax for payrolls_a. Column F is Tax. */
+    file.workbook!.sheets[3].rows[1][5] = text("__proto__");
+
+    /* Row 3 is 186.00 of Social Security, also withheld from the employee. */
+    file.workbook!.sheets[3].rows[2][5] = text("constructor");
+
+    const june = provider.read(file).payRuns[0];
+
+    equal(Object.entries(june.details.employeeTaxes).toSorted(([a], [b]) => a.localeCompare(b)), [
+      ["__proto__", 42000],
+      ["constructor", 18600],
+      ["Federal Income Tax", 22600],
+      ["Social Security", 12400],
+    ]);
+
+    /* The tax is in the pay run's sum and in what Gusto takes from the bank. */
+    equal(june.employeeTaxesCents, 42000 + 18600 + 22600 + 12400);
+    equal(Object.getPrototypeOf(june.details.employeeTaxes) === Object.prototype, true);
+  });
+
   test("a negative amount in parentheses is read as negative", () => {
     const file = exportFile();
 

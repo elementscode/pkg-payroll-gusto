@@ -71,21 +71,38 @@ interface Run {
 
   /* The part of net pay Gusto sends by direct deposit. */
   depositedCents: number;
-  earnings: Record<string, number>;
-  employeeTaxes: Record<string, number>;
-  employerTaxes: Record<string, number>;
-  deductions: Record<string, number>;
-  employerBenefits: Record<string, number>;
+
+  /*
+   * The sums by line name. A name is text from the file, so each is the key
+   * of a Map: a line named "__proto__" or "constructor" is a line like any
+   * other.
+   */
+  earnings: Map<string, number>;
+  employeeTaxes: Map<string, number>;
+  employerTaxes: Map<string, number>;
+  deductions: Map<string, number>;
+  employerBenefits: Map<string, number>;
 }
 
-function add(sums: Record<string, number>, name: string, cents: number): void {
+function add(sums: Map<string, number>, name: string, cents: number): void {
   if (cents !== 0) {
-    sums[name] = (sums[name] ?? 0) + cents;
+    sums.set(name, (sums.get(name) ?? 0) + cents);
   }
 }
 
-function sumOf(sums: Record<string, number>): number {
-  return Object.values(sums).reduce((total, cents) => total + cents, 0);
+function sumOf(sums: Map<string, number>): number {
+  let total = 0;
+
+  for (const cents of sums.values()) {
+    total += cents;
+  }
+
+  return total;
+}
+
+/* The sums as payroll takes them. Object.fromEntries defines each name as a property of the object. */
+function linesOf(sums: Map<string, number>): Record<string, number> {
+  return Object.fromEntries(sums);
 }
 
 function toPayRun(run: Run): PayRunInput {
@@ -123,11 +140,11 @@ function toPayRun(run: Run): PayRunInput {
     totalCents: run.depositedCents + taxesCents,
     details: {
       employees: run.employees.size,
-      earnings: run.earnings,
-      employeeTaxes: run.employeeTaxes,
-      employerTaxes: run.employerTaxes,
-      deductions: run.deductions,
-      employerBenefits: run.employerBenefits,
+      earnings: linesOf(run.earnings),
+      employeeTaxes: linesOf(run.employeeTaxes),
+      employerTaxes: linesOf(run.employerTaxes),
+      deductions: linesOf(run.deductions),
+      employerBenefits: linesOf(run.employerBenefits),
       withdrawals,
       notes,
     },
@@ -174,11 +191,11 @@ function readExport(workbook: Workbook): PayRunInput[] {
         grossCents: 0,
         netPayCents: 0,
         depositedCents: 0,
-        earnings: {},
-        employeeTaxes: {},
-        employerTaxes: {},
-        deductions: {},
-        employerBenefits: {},
+        earnings: new Map(),
+        employeeTaxes: new Map(),
+        employerTaxes: new Map(),
+        deductions: new Map(),
+        employerBenefits: new Map(),
       };
 
       runs.set(id, run);
