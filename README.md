@@ -51,9 +51,8 @@ The package has no hook. `providers` of `payroll.configure` takes more than
 one provider, such as `providers: [adp, gusto]`, and payroll gives each
 dropped file to the first provider that recognizes the file.
 
-The saas scaffold shows this package in a full app:
-`apps/saas/setup/packages.ts` and
-`apps/saas/app/pages/payroll/template.ehtml`.
+`elements scaffold show saas` describes the saas scaffold, which uses this
+package in `setup/packages.ts` and `app/pages/payroll/template.ehtml`.
 
 ## Exports
 
