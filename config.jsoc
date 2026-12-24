@@ -1,6 +1,6 @@
 {
   name: "@elements/payroll-gusto",
-  description: "Gusto for @elements/payroll: a provider that reads Gusto's payroll data export, an Excel file, into one pay run for each payroll.",
+  description: "Gusto for @elements/payroll. It reads Gusto's payroll data export, an Excel file, as one pay run for each payroll.",
   keywords: ["xlsx", "import", "payroll export", "wages", "payroll taxes"],
   version: "0.1.0",
   package: {
