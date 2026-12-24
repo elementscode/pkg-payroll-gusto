@@ -1,4 +1,4 @@
-import { test, equal } from "@elements/app";
+import { ValidationError, test, equal } from "@elements/app";
 import { Cell, NewSheet, PayrollFile, WithdrawalKind, readWorkbook, writeWorkbook } from "@elements/payroll";
 import { provider } from "./provider";
 
@@ -80,13 +80,17 @@ const SHEETS: NewSheet[] = [
   },
 ];
 
-/* The reason the provider refuses a file, or "" when it reads the file. */
+/*
+ * The reason the provider refuses a file, or "" when it reads the file. The
+ * provider refuses with a ValidationError: payroll shows that class's text to
+ * the person who dropped the file, and the text of no other error.
+ */
 function refusal(file: PayrollFile): string {
   try {
     provider.read(file);
   }
   catch (error) {
-    return (error as Error).message;
+    return error instanceof ValidationError ? error.message : `not a ValidationError: ${(error as Error).message}`;
   }
 
   return "";

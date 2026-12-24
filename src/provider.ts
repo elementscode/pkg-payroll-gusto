@@ -1,3 +1,4 @@
+import { ValidationError } from "@elements/app";
 import {
   PayRunInput,
   PayrollFile,
@@ -53,7 +54,7 @@ function isDeposited(method: string, row: SheetRow): boolean {
     return false;
   }
 
-  throw new Error(
+  throw new ValidationError(
     `The payrolls sheet of the Gusto export has the payment method "${method}" in row ${row.number}. The methods it reads are ${DIRECT_DEPOSIT} and ${CHECK}.`,
   );
 }
@@ -146,7 +147,7 @@ function readExport(workbook: Workbook): PayRunInput[] {
     const run = runs.get(id);
 
     if (!run) {
-      throw new Error(`The ${sheet} sheet of the Gusto export has a row for a payroll that is not on the payrolls sheet.`);
+      throw new ValidationError(`The ${sheet} sheet of the Gusto export has a row for a payroll that is not on the payrolls sheet.`);
     }
 
     return run;
@@ -158,7 +159,7 @@ function readExport(workbook: Workbook): PayRunInput[] {
     const checkDate = payrolls.day(row, "Check date");
 
     if (id === "" || !checkDate) {
-      throw new Error("A row of the payrolls sheet of the Gusto export has no id or no check date.");
+      throw new ValidationError("A row of the payrolls sheet of the Gusto export has no id or no check date.");
     }
 
     let run = runs.get(id);
@@ -203,7 +204,7 @@ function readExport(workbook: Workbook): PayRunInput[] {
     const paidBy = taxes.text(row, "Type");
 
     if (paidBy !== "Employee" && paidBy !== "Employer") {
-      throw new Error(`The taxes sheet of the Gusto export has a tax whose Type is ${paidBy}, not Employee or Employer.`);
+      throw new ValidationError(`The taxes sheet of the Gusto export has a tax whose Type is ${paidBy}, not Employee or Employer.`);
     }
 
     add(paidBy === "Employee" ? run.employeeTaxes : run.employerTaxes, taxes.text(row, "Tax"), taxes.cents(row, "Amount"));
@@ -238,7 +239,7 @@ export const provider: PayrollProvider = {
 
   read(file: PayrollFile): PayrollReport {
     if (!file.workbook || !isExport(file.workbook)) {
-      throw new Error("The file is not a Gusto payroll data export.");
+      throw new ValidationError("The file is not a Gusto payroll data export.");
     }
 
     return { report: REPORT, payRuns: readExport(file.workbook) };
