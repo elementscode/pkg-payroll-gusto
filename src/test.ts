@@ -165,7 +165,7 @@ test("payroll-gusto", () => {
     const file = exportFile();
 
     /* Row 4 of the payrolls sheet is the second person of payrolls_a. Column G is Payment method. */
-    file.workbook!.sheets[1].rows[3][6] = text("Wire");
+    file.workbook!.sheets[1].rows[3]![6] = text("Wire");
 
     equal(
       refusal(file),
@@ -177,7 +177,7 @@ test("payroll-gusto", () => {
     const file = exportFile();
 
     /* Row 3 of the taxes sheet is the second tax row. Column H is Amount. */
-    file.workbook!.sheets[3].rows[2][7] = text("pending");
+    file.workbook!.sheets[3].rows[2]![7] = text("pending");
 
     equal(
       refusal(file),
@@ -190,7 +190,7 @@ test("payroll-gusto", () => {
     for (const written of ["1.234,56", "1 234,56", "1234,56", "1.234", "12,34.56"]) {
       const file = exportFile();
 
-      file.workbook!.sheets[3].rows[2][7] = text(written);
+      file.workbook!.sheets[3].rows[2]![7] = text(written);
 
       equal(
         refusal(file),
@@ -202,7 +202,7 @@ test("payroll-gusto", () => {
     for (const [written, cents] of [["1,234.56", 123456], ["1234.56", 123456], ["$1,234.56", 123456], ["-1234.5", -123450], ["", 0]] as [string, number][]) {
       const file = exportFile();
 
-      file.workbook!.sheets[3].rows[2][7] = text(written);
+      file.workbook!.sheets[3].rows[2]![7] = text(written);
 
       equal([written, provider.read(file).payRuns[0].details.employeeTaxes["Social Security"] ?? 0], [written, 12400 + cents]);
     }
@@ -212,10 +212,10 @@ test("payroll-gusto", () => {
     const file = exportFile();
 
     /* Row 2 of the taxes sheet is 420.00 of Federal Income Tax for payrolls_a. Column F is Tax. */
-    file.workbook!.sheets[3].rows[1][5] = text("__proto__");
+    file.workbook!.sheets[3].rows[1]![5] = text("__proto__");
 
     /* Row 3 is 186.00 of Social Security, also withheld from the employee. */
-    file.workbook!.sheets[3].rows[2][5] = text("constructor");
+    file.workbook!.sheets[3].rows[2]![5] = text("constructor");
 
     const june = provider.read(file).payRuns[0];
 
@@ -231,11 +231,22 @@ test("payroll-gusto", () => {
     equal(Object.getPrototypeOf(june.details.employeeTaxes) === Object.prototype, true);
   });
 
+  test("a sheet with rows the file leaves out is read: the rows it has are added up", () => {
+    const file = exportFile();
+    const taxes = file.workbook!.sheets[3].rows;
+
+    /* Row 3 of the taxes sheet, 186.00 of Social Security withheld from emp1, is left out: no row is at its place. */
+    delete taxes[2];
+
+    equal(taxes[2], undefined);
+    equal(provider.read(file).payRuns[0].details.employeeTaxes, { "Federal Income Tax": 64600, "Social Security": 12400 });
+  });
+
   test("a negative amount in parentheses is read as negative", () => {
     const file = exportFile();
 
     /* The first tax row of payrolls_a is 420.00 of Federal Income Tax. Written as (420.00) it is a refund of the tax. */
-    file.workbook!.sheets[3].rows[1][7] = text("(420.00)");
+    file.workbook!.sheets[3].rows[1]![7] = text("(420.00)");
 
     equal(provider.read(file).payRuns[0].details.employeeTaxes["Federal Income Tax"], 22600 - 42000);
   });
