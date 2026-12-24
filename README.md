@@ -18,7 +18,9 @@ Gusto file on.
 
 ### Config Keys
 
-The package reads no key of `config.jsoc` and calls no outside service.
+The package reads no key of `config.jsoc`. It calls no Gusto API and
+downloads no file: a person downloads the export from Gusto and drops it on
+payroll's page.
 
 ### Setup
 
