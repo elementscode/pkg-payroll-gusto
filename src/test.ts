@@ -181,6 +181,29 @@ test("payroll-gusto", () => {
     );
   });
 
+  test("an amount written with the cents after a comma is refused, never stored as another amount", () => {
+    /* Row 3 of the taxes sheet is the second tax row, 186.00 of Social Security. Column H is Amount. */
+    for (const written of ["1.234,56", "1 234,56", "1234,56", "1.234", "12,34.56"]) {
+      const file = exportFile();
+
+      file.workbook!.sheets[3].rows[2][7] = text(written);
+
+      equal(
+        refusal(file),
+        `The taxes sheet of the Gusto export has "${written}" in the Amount column of row 3, and that text is not an amount.`,
+      );
+    }
+
+    /* The same amount written with a point before the cents is read, with or without the commas, and an empty cell is 0. */
+    for (const [written, cents] of [["1,234.56", 123456], ["1234.56", 123456], ["$1,234.56", 123456], ["-1234.5", -123450], ["", 0]] as [string, number][]) {
+      const file = exportFile();
+
+      file.workbook!.sheets[3].rows[2][7] = text(written);
+
+      equal([written, provider.read(file).payRuns[0].details.employeeTaxes["Social Security"] ?? 0], [written, 12400 + cents]);
+    }
+  });
+
   test("a negative amount in parentheses is read as negative", () => {
     const file = exportFile();
 

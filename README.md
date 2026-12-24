@@ -85,9 +85,11 @@ provider finds each column by its heading in the first row of its sheet.
   with the same Id are added into one pay run.
 - A row of another sheet whose Payroll id is not on the `payrolls` sheet
   makes the provider refuse the file.
-- An amount written as text in parentheses, such as `(420.00)`, is negative.
-  Other text in an amount column is refused with the sheet, the row and the
-  text.
+- An amount written as text has a `.` before the cents and may have a `$`
+  and a comma between groups of three digits: `1,234.56`. In parentheses or
+  after a `-`, such as `(420.00)`, it is negative, and an empty cell is 0.
+  Other text in an amount column, such as `1.234,56`, is refused with the
+  sheet, the row and the text.
 - A Payment method other than `Direct Deposit` or `Check` is refused with
   the row and the word.
 - A corrected export with other amounts for the same Id changes the stored
