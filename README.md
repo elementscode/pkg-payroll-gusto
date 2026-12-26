@@ -4,7 +4,13 @@ The Gusto provider for `@elements/payroll`. It reads Gusto's payroll data
 export, an `.xlsx` file with the sheets `payrolls`, `earnings`, `taxes` and
 `deductions`, and returns one pay run for each payroll in the file.
 
-Its page: https://elements.dev/packages/@elements/payroll-gusto
+Install [Elements](https://elements.dev), then add this package to your app:
+
+```bash Terminal
+elements install @elements/payroll-gusto
+```
+
+Or tell your agent to add `@elements/payroll-gusto` to your app.
 
 ## Integration
 
